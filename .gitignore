@@ -11,9 +11,5 @@
 /bench/out-*.md
 /prompts.json
 
-# Tela de configuração
-/ui/node_modules/
-/ui/dist/
-
 # Só os .lib são usados pelo linker
 /.sdkshim/*.exp

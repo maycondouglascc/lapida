@@ -25,10 +25,6 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 const WM_TRAY: u32 = WM_APP + 10;
 const WM_JOB_DONE: u32 = WM_APP + 11; // lparam = Box<Option<String>> (mensagem)
-/// Relê lapida.ini e prompts.json. Devolve 1 se o atalho foi registrado.
-pub const WM_RELOAD: u32 = WM_APP + 12;
-/// wparam 1 = suspende o atalho global (a tela está capturando um atalho novo), 0 = volta.
-pub const WM_HOTKEY_PAUSE: u32 = WM_APP + 13;
 const T_SHOW: usize = 10;
 const T_IDLE: usize = 11;
 const ID_HOTKEY: i32 = 1;
@@ -179,6 +175,12 @@ fn show_popup(anchor: POINT, keyboard: bool) {
 
 // ---------- bandeja ----------
 
+/// Ícone do app (gerado uma vez e reaproveitado na bandeja e na janela de configurações).
+pub fn app_icon() -> HICON {
+    static ICON: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *ICON.get_or_init(|| make_icon() as usize) as HICON
+}
+
 fn make_icon() -> HICON {
     // Quadrado arredondado lilás com três linhas brancas (texto "lapidado").
     const N: i32 = 32;
@@ -234,7 +236,7 @@ fn tray_add(hwnd: HWND) {
         nid.uID = 1;
         nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
         nid.uCallbackMessage = WM_TRAY;
-        nid.hIcon = make_icon();
+        nid.hIcon = app_icon();
         let tip: Vec<u16> = "Lapida: selecione um texto para formatar".encode_utf16().collect();
         nid.szTip[..tip.len()].copy_from_slice(&tip);
         Shell_NotifyIconW(NIM_ADD, &nid);
@@ -331,11 +333,21 @@ unsafe fn apply_config(hwnd: HWND) -> bool {
     ok
 }
 
-/// A própria tela de configuração (janela do Edge com título "Lapida · ...") não abre a caixinha.
-unsafe fn is_settings_window(hwnd: HWND) -> bool {
-    let mut buf = [0u16; 64];
-    let n = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
-    String::from_utf16_lossy(&buf[..n.max(0) as usize]).starts_with("Lapida ·")
+fn main_hwnd() -> HWND {
+    hooks::MAIN_HWND.load(Relaxed) as HWND
+}
+
+/// Aplica o lapida.ini e os modos recém-gravados. Devolve false se o atalho não registrou.
+pub fn reload_config() -> bool {
+    unsafe { apply_config(main_hwnd()) }
+}
+
+/// Suspende o atalho global enquanto a tela grava um atalho novo (true) ou o devolve (false).
+pub fn pause_hotkey(paused: bool) -> bool {
+    unsafe {
+        HOTKEY_PAUSED = paused;
+        register_hotkey(main_hwnd())
+    }
 }
 
 // ---------- janela principal (invisível) ----------
@@ -344,7 +356,7 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
     let st = state();
     match msg {
         hooks::WM_SELECTED => {
-            if !hooks::BUSY.load(Relaxed) && !is_settings_window(GetForegroundWindow()) {
+            if !hooks::BUSY.load(Relaxed) && !settings::owns(GetForegroundWindow()) {
                 st.pending_anchor = hooks::unpack(l);
                 SetTimer(hwnd, T_SHOW, 90, None); // espera o app concluir a seleção
             }
@@ -382,11 +394,6 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                 Some(text) => popup::message(&text, 2500),
                 None => popup::hide(),
             }
-        }
-        WM_RELOAD => return apply_config(hwnd) as LRESULT,
-        WM_HOTKEY_PAUSE => {
-            HOTKEY_PAUSED = w == 1;
-            return register_hotkey(hwnd) as LRESULT;
         }
         WM_TIMER => match w {
             T_SHOW => {
@@ -442,6 +449,12 @@ fn main() {
     unsafe {
         CreateMutexW(std::ptr::null(), 1, wide("Local\\LapidaSingleton").as_ptr());
         if GetLastError() == ERROR_ALREADY_EXISTS {
+            // Já está rodando: abrir o exe de novo mostra as configurações.
+            let main = FindWindowW(wide("LapidaMain").as_ptr(), std::ptr::null());
+            if !main.is_null() {
+                AllowSetForegroundWindow(ASFW_ANY);
+                PostMessageW(main, WM_TRAY, 0, WM_LBUTTONUP as LPARAM);
+            }
             return;
         }
         SetProcessDpiAwarenessContext(windows_sys::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -488,6 +501,9 @@ fn main() {
 
         let mut msg: MSG = std::mem::zeroed();
         while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
+            if settings::pre_translate(&msg) {
+                continue;
+            }
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }

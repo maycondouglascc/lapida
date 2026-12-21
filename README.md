@@ -22,14 +22,14 @@ Se você trocar de janela enquanto ele formata, o resultado não é colado: fica
 
 ## Configurações
 
-**Clique no ícone da bandeja** (ou botão direito > **Configurações…**). A tela tem quatro seções:
+**Clique no ícone da bandeja** (ou botão direito > **Configurações…**). Abrir o `lapida.exe` com ele já rodando também abre a janela. São quatro seções:
 
 - **Geral:** caixinha automática, atalho de teclado (clique e pressione o novo atalho), iniciar com o Windows.
-- **Modos:** renomeie, reordene, crie (até 9) e reescreva as instruções de cada modo. O painel **Experimentar** testa um modo antes de salvar.
+- **Modos:** renomeie, reordene, crie (até 9) e reescreva as instruções de cada modo, além das regras gerais que valem para todos. **Experimentar** testa o modo com o modelo antes de salvar.
 - **Modelo:** escolha do modelo, placa de vídeo ou só processador, geração acelerada (MTP) e quando liberar a memória.
-- **Avançado:** instrução base, parâmetros do motor e log.
+- **Avançado:** parâmetros do motor, log e atalhos para a pasta do app.
 
-As mudanças valem ao salvar (**Ctrl+S**), sem reiniciar o app. Só mudanças de modelo ou motor recarregam o modelo.
+As mudanças valem ao salvar (**Ctrl+S**), sem reiniciar o app. Só mudanças de modelo ou motor recarregam o modelo. **Esc** fecha a janela e pergunta antes de perder alterações.
 
 Por baixo, tudo fica em `lapida.ini` (opções) e `prompts.json` (modos personalizados; sem ele, valem os modos padrão de `src/prompts.default.json`).
 
@@ -37,20 +37,18 @@ Por baixo, tudo fica em `lapida.ini` (opções) e `prompts.json` (modos personal
 
 | Parte | Tecnologia | Por quê |
 |---|---|---|
-| App residente | **Rust** + Win32 direto ([`windows-sys`](https://crates.io/crates/windows-sys)), sem framework de UI | Exe de ~480 KB e ~4 MB de memória. Hooks de mouse e teclado, caixinha desenhada com GDI e DWM |
+| App residente | **Rust** + Win32 direto ([`windows-sys`](https://crates.io/crates/windows-sys)), sem framework de UI | Exe de ~590 KB e ~4 MB de memória. Hooks de mouse e teclado, caixinha desenhada com GDI e DWM |
 | Motor | [**llama.cpp**](https://github.com/ggml-org/llama.cpp) `llama-server`, build Vulkan | Usa a GPU integrada. Roda como processo filho, ligado só quando preciso |
 | Modelo | **Gemma 4 E2B** Q4_0 + rascunho **MTP** | Melhor qualidade em PT e EN no benchmark; o MTP acelera ~20% |
-| Tela de configuração | **React 19** + **TypeScript** + **Vite** | Abre numa janela de app do Edge (WebView já presente no Windows) |
-| Componentes | [**UI SDK**](https://ui-sdk.dev) (`@ui-sdk/react`, beta) | Comportamento e acessibilidade prontos, sem estilo imposto |
-| Visual | Tokens do [**Ant Design**](https://ant.design) v5, em CSS puro (`ui/src/theme.css`) | Cores, raios, alturas e sombras do Ant Design, em versão enxuta. Claro e escuro seguem o Windows |
-
-**Como a tela conversa com o app:** ao abrir as configurações, o `lapida.exe` liga um servidor HTTP em `127.0.0.1` numa porta aleatória e abre o Edge em modo app. A página manda um sinal a cada 3 s; sem sinal por 90 s, o servidor desliga. A API exige um token aleatório num cabeçalho próprio e confere o `Host`, então outros sites abertos no navegador não conseguem usá-la.
+| Janela de configurações | **Rust** + **Direct2D** e **DirectWrite** (crate [`windows`](https://crates.io/crates/windows)) | Nativa, no mesmo processo: sem navegador, sem servidor, sem WebView. Abre em ~70 ms. Campos de texto são `EDIT` do Windows |
+| Visual | Tokens do [**Ant Design**](https://ant.design) v5 (`src/settings/mod.rs`) | Cores, raios e alturas do Ant Design, desenhados com antialiasing. Claro e escuro seguem o Windows |
 
 ## Desempenho medido nesta máquina
 
 i7-1355U, Iris Xe, 32 GB, modelo **Gemma 4 E2B** na GPU integrada, com MTP:
 
-- **App ocioso:** ~4 MB de memória. A tela de configuração só ocupa memória enquanto está aberta.
+- **App ocioso:** ~4 MB de memória.
+- **Configurações:** abrem em ~70 ms e usam ~12 MB a mais enquanto abertas. Ao fechar, o app devolve a memória (~2 MB em uso).
 - **Formatação:** 1,2–4,6 s; mediana ~2,6 s para mensagens de 1–4 frases.
 - **Modelo carregado:** ~3,8 GB. Carrega ao abrir o app (~20 s) e sai da memória após 30 min sem uso.
 - **Só processador:** ~2,7 GB, carrega em ~7 s, formata em ~4 s.
@@ -59,8 +57,8 @@ i7-1355U, Iris Xe, 32 GB, modelo **Gemma 4 E2B** na GPU integrada, com MTP:
 
 ```
 lapida.exe, lapida.ini
-src/              app em Rust (main, hooks, popup, selection, engine, prompts, config, settings)
-ui/               tela de configuração (React + UI SDK); ui/dist é servido pelo app
+src/              app em Rust (main, hooks, popup, selection, engine, prompts, config)
+src/settings/     janela de configurações (mod: janela e eventos; view: páginas; gfx: Direct2D; data: .ini e modos)
 runtime/llama/    llama.cpp (build Vulkan, b13569)        — não versionado
 runtime/models/   arquivos .gguf                         — não versionado
 bench/            amostras e script de benchmark
@@ -71,7 +69,6 @@ bench/            amostras e script de benchmark
 ## Compilar
 
 ```powershell
-cd ui; npm install; npm run build; cd ..
 cargo build --release
 Copy-Item target\release\lapida.exe .
 ```
@@ -90,4 +87,4 @@ O exe procura o `lapida.ini` na própria pasta e em até 4 pastas acima, por iss
 - A caixinha automática depende do cursor de texto (I-beam) no início da seleção. Em apps que desenham o próprio cursor, use o atalho.
 - O VS Code copia a linha inteira com Ctrl+C sem seleção; nesse caso o modo age sobre a linha.
 - A área de transferência é restaurada ~0,5 s depois de colar. Formatos especiais (imagens em GDI) podem não voltar.
-- O UI SDK está em beta: uma atualização pode mudar APIs. A versão fica travada pelo `package-lock.json`.
+- Para conferir o outro tema sem mudar o Windows, abra com `LAPIDA_THEME=light` ou `dark`.

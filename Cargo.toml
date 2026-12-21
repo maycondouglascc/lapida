@@ -6,6 +6,19 @@ description = "Formata texto selecionado com um modelo local"
 
 [dependencies]
 serde_json = "1"
+windows-numerics = "0.101"
+
+# Só para Direct2D e DirectWrite (interfaces COM) na janela de configurações.
+[dependencies.windows]
+version = "0.101"
+features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Graphics_Direct2D",
+  "Win32_Graphics_Direct2D_Common",
+  "Win32_Graphics_DirectWrite",
+  "Win32_Graphics_Dxgi_Common",
+]
 
 [dependencies.windows-sys]
 version = "0.101"

@@ -3,6 +3,8 @@ name = "lapida"
 version = "0.1.0"
 edition = "2021"
 description = "Formata texto selecionado com um modelo local"
+license = "MIT"
+repository = "https://github.com/maycondouglascc/lapida"
 
 [dependencies]
 serde_json = "1"

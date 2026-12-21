@@ -11,5 +11,6 @@
 /bench/out-*.md
 /prompts.json
 
-# Só os .lib são usados pelo linker
-/.sdkshim/*.exp
+# Shims locais (apenas para máquinas sem Windows SDK)
+/.cargo/config.toml
+/.sdkshim/

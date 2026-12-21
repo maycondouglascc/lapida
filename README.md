@@ -2,6 +2,13 @@
 
 Selecione um texto em qualquer programa, escolha um modo na caixinha, e um modelo local reescreve o texto no lugar. Feito para transformar ditado (voice-to-text) em mensagem pronta. Tudo roda neste computador, sem internet.
 
+## Baixar e usar
+
+1. Baixe `lapida.exe` e `lapida.ini` na [última release](https://github.com/maycondouglascc/lapida/releases/latest) e coloque os dois na mesma pasta.
+2. Baixe o **motor** (`llama-server`, build `win-vulkan-x64`) dos [releases do llama.cpp](https://github.com/ggml-org/llama.cpp/releases) para `runtime/llama/`.
+3. Baixe o **modelo** `gemma-4-E2B-it-Q4_0.gguf` e o rascunho opcional `mtp-gemma-4-E2B-it-Q4_0.gguf` (ggml-org, Hugging Face) para `runtime/models/`.
+4. Abra `lapida.exe`. Ele fica na bandeja do Windows.
+
 ## Como usar
 
 1. Abra `lapida.exe`. Ele fica na bandeja.
@@ -37,7 +44,8 @@ Por baixo, tudo fica em `lapida.ini` (opções) e `prompts.json` (modos personal
 
 | Parte | Tecnologia | Por quê |
 |---|---|---|
-| App residente | **Rust** + Win32 direto ([`windows-sys`](https://crates.io/crates/windows-sys)), sem framework de UI | Exe de ~590 KB e ~4 MB de memória. Hooks de mouse e teclado, caixinha desenhada com GDI e DWM |
+| App residente | **Rust** + Win32 direto ([`windows-sys`](https://crates.io/crates/windows-sys)), sem framework de UI | Exe de ~600 KB e ~4 MB de memória. Hooks globais de mouse e teclado |
+| Pílula flutuante | **Direct2D** + **DirectWrite** (`WS_EX_LAYERED` / `UpdateLayeredWindow`) | Alfa pré-multiplicado sem serrilhado, sombra dupla, contraste WCAG AAA e animações suaves entre estados |
 | Motor | [**llama.cpp**](https://github.com/ggml-org/llama.cpp) `llama-server`, build Vulkan | Usa a GPU integrada. Roda como processo filho, ligado só quando preciso |
 | Modelo | **Gemma 4 E2B** Q4_0 + rascunho **MTP** | Melhor qualidade em PT e EN no benchmark; o MTP acelera ~20% |
 | Janela de configurações | **Rust** + **Direct2D** e **DirectWrite** (crate [`windows`](https://crates.io/crates/windows)) | Nativa, no mesmo processo: sem navegador, sem servidor, sem WebView. Abre em ~70 ms. Campos de texto são `EDIT` do Windows |
@@ -68,7 +76,10 @@ bench/            amostras e script de benchmark
 
 ## Compilar
 
+Pré-requisitos: [Rust](https://rustup.rs/) (`stable`) e Build Tools for Visual Studio com o **Windows SDK**.
+
 ```powershell
+cargo test
 cargo build --release
 Copy-Item target\release\lapida.exe .
 ```
@@ -80,7 +91,13 @@ O exe procura o `lapida.ini` na própria pasta e em até 4 pastas acima, por iss
 - `llama-server` (build `win-vulkan-x64`) dos [releases do llama.cpp](https://github.com/ggml-org/llama.cpp/releases) em `runtime/llama/`.
 - `gemma-4-E2B-it-Q4_0.gguf` e `mtp-gemma-4-E2B-it-Q4_0.gguf` (ggml-org, Hugging Face) em `runtime/models/`.
 
-**Sem Windows SDK:** esta máquina não tem o SDK. Por isso, `.cargo/config.toml` aponta para o linker do MSVC e para bibliotecas geradas em `.sdkshim/`. Com o SDK instalado (Visual Studio Installer > "Windows 11 SDK"), apague `.cargo/` e `.sdkshim/`.
+## Contribuir
+
+Contribuições são muito bem-vindas! Abra uma issue para relatar bugs ou sugerir melhorias, ou envie um pull request garantindo que `cargo test` e `cargo build --release` passem sem avisos.
+
+## Licença
+
+Distribuído sob a licença [MIT](LICENSE).
 
 ## Limites conhecidos
 

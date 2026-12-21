@@ -140,7 +140,7 @@ fn run_job(mode: usize, target: usize) {
     } else {
         log(&format!("janela mudou: alvo={target:#x} agora={:#x}", selection::foreground() as usize));
         selection::set_text(&out, false);
-        finish(Some("A janela mudou: resultado copiado"));
+        finish(Some("Copiado para área de transferência"));
     }
     log(&format!(
         "modo={} chars={} copia={}ms pronto={}ms geracao={}ms total={}ms",

@@ -183,7 +183,7 @@ impl Cx<'_, '_> {
                     (bg, bg, WHITE)
                 }
                 Kind::Default => {
-                    let accent = if down { th.primary_active } else { th.primary_hover };
+                    let accent = if down { th.primary_text_active } else { th.primary_text_hover };
                     (th.bg, th.border.mix(accent, h), th.text.mix(accent, h))
                 }
                 Kind::Ghost => (th.fill.alpha(h * if down { 1.6 } else { 1.0 }), Color(0.0, 0.0, 0.0, 0.0), th.text2.mix(th.text, h)),
@@ -214,7 +214,7 @@ impl Cx<'_, '_> {
         let th = self.th();
         let t = self.ui.anim((id, 0), if on { 1.0 } else { 0.0 });
         let h = self.hov(id, enabled);
-        let off = th.switch_off.mix(th.text3, h);
+        let off = th.switch_off.alpha(1.0 + 0.5 * h);
         let onc = th.primary.mix(th.primary_hover, h);
         let mut col = off.mix(onc, t);
         if !enabled {
@@ -236,13 +236,13 @@ impl Cx<'_, '_> {
         let h = self.hov(id, !readonly);
         let f = self.ui.anim((id, 0), if focus { 1.0 } else { 0.0 });
         if f > 0.0 {
-            self.c.fill(Rect::new(r.x - 2.0, r.y - 2.0, r.w + 4.0, r.h + 4.0), 8.0, th.primary.alpha(0.12 * f));
+            self.c.fill(Rect::new(r.x - 2.0, r.y - 2.0, r.w + 4.0, r.h + 4.0), 8.0, th.primary_text.alpha(0.14 * f));
         }
         self.c.fill(r, 6.0, th.bg);
         if readonly {
             self.c.fill(r, 6.0, th.fill3);
         }
-        let border = th.border.mix(th.primary_hover, h).mix(th.primary, f);
+        let border = th.border.mix(th.primary_text_hover, h).mix(th.primary_text, f);
         self.c.stroke(r, 6.0, border, 1.0);
         let inner = if field::multiline(idx) {
             Rect::new(r.x + 11.0, r.y + 6.0, r.w - 18.0, r.h - 12.0)
@@ -374,12 +374,12 @@ impl Cx<'_, '_> {
         let h = self.hov(Id::Hotkey, true);
         let f = self.ui.anim((Id::Hotkey, 0), if rec { 1.0 } else { 0.0 });
         if f > 0.0 {
-            self.c.fill(Rect::new(r.x - 2.0, r.y - 2.0, r.w + 4.0, r.h + 4.0), 8.0, th.primary.alpha(0.12 * f));
+            self.c.fill(Rect::new(r.x - 2.0, r.y - 2.0, r.w + 4.0, r.h + 4.0), 8.0, th.primary_text.alpha(0.14 * f));
         }
         self.c.fill(r, 6.0, th.bg);
-        self.c.stroke(r, 6.0, th.border.mix(th.primary_hover, h).mix(th.primary, f), 1.0);
+        self.c.stroke(r, 6.0, th.border.mix(th.primary_text_hover, h).mix(th.primary_text, f), 1.0);
         if rec {
-            self.text("Pressione as teclas…", Rect::new(r.x + 12.0, r.y, r.w - 60.0, r.h), Font::Body, th.primary);
+            self.text("Pressione as teclas…", Rect::new(r.x + 12.0, r.y, r.w - 60.0, r.h), Font::Body, th.primary_text);
             self.c.text("Esc", Rect::new(r.r() - 44.0, r.y, 32.0, r.h), Font::Caption, th.text3, Align::Right);
         } else {
             let mut x = r.x + 8.0;
@@ -391,7 +391,7 @@ impl Cx<'_, '_> {
                 self.c.text(&cap, kr, Font::Caption, th.text, Align::Center);
                 x += w + 4.0;
             }
-            self.c.icon('\u{E70F}', Rect::new(r.r() - 30.0, r.y, 20.0, r.h), Font::IconSmall, th.text3.mix(th.primary_hover, h));
+            self.c.icon('\u{E70F}', Rect::new(r.r() - 30.0, r.y, 20.0, r.h), Font::IconSmall, th.text3.mix(th.primary_text_hover, h));
         }
         self.hit(Id::Hotkey, r);
     }
@@ -476,7 +476,7 @@ pub fn paint_main(ui: &mut Ui, c: &Canvas) {
         c.fill(r, 8.0, th.fill2.alpha(hv * (1.0 - s)));
         c.fill(r, 8.0, th.primary_bg.alpha(s));
         let (name, _, glyph) = page_info(*p);
-        let col = th.text.mix(th.primary, s);
+        let col = th.text.mix(th.primary_text, s);
         c.icon(glyph, Rect::new(r.x + 14.0, r.y, 18.0, r.h), Font::Icon, col);
         cx.text(name, Rect::new(r.x + 44.0, r.y, r.w - 52.0, r.h), if sel { Font::Strong } else { Font::Body }, col);
         if !sel {
@@ -490,7 +490,7 @@ pub fn paint_main(ui: &mut Ui, c: &Canvas) {
     if let Some(st) = cx.ui.status {
         let (label, dot) = match st.engine {
             EngState::Ready => ("Modelo pronto", th.success),
-            EngState::Loading => ("Carregando modelo…", th.primary),
+            EngState::Loading => ("Carregando modelo…", th.primary_text),
             EngState::Sleeping => ("Modelo em repouso", th.text3),
             EngState::Missing => ("Motor não encontrado", th.error),
         };
@@ -534,7 +534,7 @@ pub fn paint_main(ui: &mut Ui, c: &Canvas) {
     if let Some((text, tone, _)) = cx.ui.msg.clone() {
         let (glyph, col) = match tone {
             Tone::Success => ('\u{E73E}', th.success),
-            Tone::Info => ('\u{E946}', th.primary),
+            Tone::Info => ('\u{E946}', th.primary_text),
             Tone::Warning => ('\u{E7BA}', th.warning),
             Tone::Error => ('\u{EA39}', th.error),
         };
@@ -574,7 +574,8 @@ pub fn paint_body(ui: &mut Ui, c: &Canvas) -> Vec<(usize, Rect)> {
     } else {
         ui.anim_flag = true;
     }
-    let scroll = *sv;
+    let scale = ui.dpi as f32 / 96.0;
+    let scroll = (*sv * scale).round() / scale;
 
     let w = (bw - 64.0).min(MAX_W);
     let x = ((bw - w) / 2.0).max(32.0);
@@ -681,10 +682,10 @@ fn modes(cx: &mut Cx, x: f32, mut y: f32, w: f32) -> f32 {
         let s = cx.ui.anim((id, 0), if selected { 1.0 } else { 0.0 });
         cx.c.fill(r, 6.0, th.fill2.alpha(h * (1.0 - s)));
         cx.c.fill(r, 6.0, th.primary_bg.alpha(s));
-        let col = if accent { th.primary } else { th.text.mix(th.primary, s) };
+        let col = if accent { th.primary_text } else { th.text.mix(th.primary_text, s) };
         match lead_icon {
-            Some(g) => cx.c.icon(g, Rect::new(r.x + 8.0, r.y, 20.0, r.h), Font::IconSmall, if accent { th.primary } else { th.text3.mix(th.primary, s) }),
-            None => cx.c.text(lead, Rect::new(r.x + 8.0, r.y, 20.0, r.h), Font::Caption, th.text3.mix(th.primary, s), Align::Center),
+            Some(g) => cx.c.icon(g, Rect::new(r.x + 8.0, r.y, 20.0, r.h), Font::IconSmall, if accent { th.primary_text } else { th.text3.mix(th.primary_text, s) }),
+            None => cx.c.text(lead, Rect::new(r.x + 8.0, r.y, 20.0, r.h), Font::Caption, th.text3.mix(th.primary_text, s), Align::Center),
         }
         cx.text(text, Rect::new(r.x + 36.0, r.y, r.w - 44.0, r.h), if selected { Font::Strong } else { Font::Body }, col);
         if !selected {
@@ -762,7 +763,7 @@ fn modes(cx: &mut Cx, x: f32, mut y: f32, w: f32) -> f32 {
         let t = now_s();
         for k in 0..3 {
             let a = 0.3 + 0.7 * (((t * 5.0) - k as f32 * 0.7).sin() * 0.5 + 0.5);
-            cx.c.circle(ix + bw + 20.0 + k as f32 * 10.0, ty + 16.0, 3.0, th.primary.alpha(a));
+            cx.c.circle(ix + bw + 20.0 + k as f32 * 10.0, ty + 16.0, 3.0, th.primary_text.alpha(a));
         }
     } else if let Some(Ok((_, ms))) = &cx.ui.try_out {
         let s = format!("Pronto em {:.1} s", *ms as f32 / 1000.0).replace('.', ",");
@@ -804,11 +805,11 @@ fn model(cx: &mut Cx, x: f32, mut y: f32, w: f32) -> f32 {
         let s = cx.ui.anim((id, 0), if sel { 1.0 } else { 0.0 });
         cx.c.fill(r, 8.0, th.bg);
         cx.c.fill(r, 8.0, th.primary_bg.alpha(s * 0.6));
-        cx.c.stroke(r, 8.0, th.border2.mix(th.primary_hover, h).mix(th.primary, s), 1.0);
+        cx.c.stroke(r, 8.0, th.border2.mix(th.primary_text_hover, h).mix(th.primary_text, s), 1.0);
         // rádio
         let (rx, ry) = (r.x + 28.0, r.y + r.h / 2.0);
         cx.c.circle(rx, ry, 8.0, th.bg);
-        cx.c.ring(rx, ry, 7.5, th.border.mix(th.primary, s.max(h)), 1.0);
+        cx.c.ring(rx, ry, 7.5, th.border.mix(th.primary_text, s.max(h)), 1.0);
         if s > 0.0 {
             cx.c.circle(rx, ry, 8.0 * s, th.primary);
             cx.c.circle(rx, ry, 3.5 * s, WHITE);
@@ -821,7 +822,7 @@ fn model(cx: &mut Cx, x: f32, mut y: f32, w: f32) -> f32 {
             let tr = Rect::new(tx + nw + 8.0, r.y + 15.0, tw, 20.0);
             cx.c.fill(tr, 4.0, th.primary_bg);
             cx.c.stroke(tr, 4.0, th.primary_border, 1.0);
-            cx.c.text("Recomendado", tr, Font::Small, th.primary, Align::Center);
+            cx.c.text("Recomendado", tr, Font::Small, th.primary_text, Align::Center);
         }
         cx.text(note, Rect::new(tx, r.y + 36.0, r.w - 52.0 - 100.0, 18.0), Font::Caption, th.text3);
         if *mb > 0 {

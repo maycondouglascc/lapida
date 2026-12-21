@@ -154,6 +154,9 @@ pub(crate) struct Theme {
     pub primary: Color,
     pub primary_hover: Color,
     pub primary_active: Color,
+    pub primary_text: Color,
+    pub primary_text_hover: Color,
+    pub primary_text_active: Color,
     pub primary_bg: Color,
     pub primary_border: Color,
     pub success: Color,
@@ -177,19 +180,22 @@ pub(crate) struct Theme {
 impl Theme {
     fn light() -> Theme {
         Theme {
-            primary: Color::hex(0x1677ff),
-            primary_hover: Color::hex(0x4096ff),
-            primary_active: Color::hex(0x0958d9),
+            primary: Color::hex(0x0f55b0),
+            primary_hover: Color::hex(0x0a428f),
+            primary_active: Color::hex(0x07316e),
+            primary_text: Color::hex(0x094494),
+            primary_text_hover: Color::hex(0x063578),
+            primary_text_active: Color::hex(0x04285c),
             primary_bg: Color::hex(0xe6f4ff),
             primary_border: Color::hex(0x91caff),
-            success: Color::hex(0x52c41a),
-            warning: Color::hex(0xfaad14),
-            error: Color::hex(0xff4d4f),
+            success: Color::hex(0x1b6308),
+            warning: Color::hex(0x7c4a00),
+            error: Color::hex(0xa60c1c),
             error_bg: Color::hex(0xfff2f0),
-            text: Color::rgba(0, 0, 0, 0.88),
-            text2: Color::rgba(0, 0, 0, 0.65),
-            text3: Color::rgba(0, 0, 0, 0.45),
-            text_dis: Color::rgba(0, 0, 0, 0.25),
+            text: Color::hex(0x141414),
+            text2: Color::hex(0x333333),
+            text3: Color::hex(0x474747),
+            text_dis: Color::hex(0x4d4d4d),
             border: Color::hex(0xd9d9d9),
             border2: Color::hex(0xf0f0f0),
             fill: Color::rgba(0, 0, 0, 0.06),
@@ -203,19 +209,22 @@ impl Theme {
 
     fn dark() -> Theme {
         Theme {
-            primary: Color::hex(0x1668dc),
-            primary_hover: Color::hex(0x3c89e8),
-            primary_active: Color::hex(0x1554ad),
+            primary: Color::hex(0x0a4ba0),
+            primary_hover: Color::hex(0x0f55b0),
+            primary_active: Color::hex(0x07397d),
+            primary_text: Color::hex(0x82c8ff),
+            primary_text_hover: Color::hex(0xa6d8ff),
+            primary_text_active: Color::hex(0x70beff),
             primary_bg: Color::hex(0x111a2c),
-            primary_border: Color::hex(0x15325b),
-            success: Color::hex(0x49aa19),
-            warning: Color::hex(0xd89614),
-            error: Color::hex(0xdc4446),
+            primary_border: Color::hex(0x28568f),
+            success: Color::hex(0x73d13d),
+            warning: Color::hex(0xffc53d),
+            error: Color::hex(0xff8f91),
             error_bg: Color::hex(0x2c1618),
-            text: Color::rgba(255, 255, 255, 0.85),
-            text2: Color::rgba(255, 255, 255, 0.65),
-            text3: Color::rgba(255, 255, 255, 0.45),
-            text_dis: Color::rgba(255, 255, 255, 0.25),
+            text: Color::hex(0xf7f7f7),
+            text2: Color::hex(0xdedede),
+            text3: Color::hex(0xc9c9c9),
+            text_dis: Color::hex(0xc0c0c0),
             border: Color::hex(0x424242),
             border2: Color::hex(0x303030),
             fill: Color::rgba(255, 255, 255, 0.12),
@@ -262,6 +271,7 @@ pub(crate) struct Ui {
     pub pressed: Id,
     pub main_pane: Pane,
     pub body_pane: Pane,
+    pub body_dirty: bool,
     pub anims: HashMap<(Id, u8), f32>,
     pub anim_flag: bool,
     pub dt: f32,
@@ -457,6 +467,7 @@ unsafe fn create() {
         pressed: Id::None,
         main_pane: Pane::default(),
         body_pane: Pane::default(),
+        body_dirty: true,
         anims: HashMap::new(),
         anim_flag: false,
         dt: 0.016,
@@ -614,8 +625,16 @@ fn get_text(h: HWND) -> String {
     }
 }
 
+fn invalidate_body() {
+    with_ui(|ui| {
+        ui.body_dirty = true;
+        unsafe { InvalidateRect(ui.body, std::ptr::null(), 0) };
+    });
+}
+
 fn invalidate_all() {
     with_ui(|ui| unsafe {
+        ui.body_dirty = true;
         InvalidateRect(ui.main, std::ptr::null(), 0);
         InvalidateRect(ui.body, std::ptr::null(), 0);
     });
@@ -1073,6 +1092,7 @@ fn mouse(hwnd: HWND, w: Win, msg: u32, l: LPARAM) {
             WM_MOUSEMOVE => {
                 if ui.dragging && w == Win::Body {
                     view::slider_drag(ui, x);
+                    ui.body_dirty = true;
                     unsafe { InvalidateRect(ui.body, std::ptr::null(), 0) };
                 }
                 let p = pane(ui, w);
@@ -1088,6 +1108,9 @@ fn mouse(hwnd: HWND, w: Win, msg: u32, l: LPARAM) {
                 }
                 if p.hover != id {
                     p.hover = id;
+                    if w == Win::Body {
+                        ui.body_dirty = true;
+                    }
                     unsafe { InvalidateRect(hwnd, std::ptr::null(), 0) };
                 }
                 None
@@ -1099,6 +1122,9 @@ fn mouse(hwnd: HWND, w: Win, msg: u32, l: LPARAM) {
                     ui.dragging = true;
                     view::slider_drag(ui, x);
                 }
+                if w == Win::Body {
+                    ui.body_dirty = true;
+                }
                 unsafe { InvalidateRect(hwnd, std::ptr::null(), 0) };
                 // Clicar fora de um campo tira o foco dele.
                 Some((Id::None, w == Win::Body && ui.focus_edit.is_some() && id != Id::Hotkey))
@@ -1107,6 +1133,9 @@ fn mouse(hwnd: HWND, w: Win, msg: u32, l: LPARAM) {
                 unsafe { ReleaseCapture() };
                 let pressed = std::mem::replace(&mut ui.pressed, Id::None);
                 ui.dragging = false;
+                if w == Win::Body {
+                    ui.body_dirty = true;
+                }
                 unsafe { InvalidateRect(hwnd, std::ptr::null(), 0) };
                 (pressed == id && id != Id::None && id != Id::Slider).then_some((id, false))
             }
@@ -1131,6 +1160,7 @@ fn wheel(w: WPARAM) {
         };
         let max = (ui.content_h - view_h).max(0.0);
         ui.scroll = (ui.scroll - delta * 64.0).clamp(0.0, max);
+        ui.body_dirty = true;
         unsafe { InvalidateRect(ui.body, std::ptr::null(), 0) };
     });
 }
@@ -1151,28 +1181,68 @@ fn set_cursor(w: Win) -> bool {
 fn paint(hwnd: HWND, w: Win) {
     let Some(mut surface) = with_ui(|ui| std::mem::take(&mut pane(ui, w).surface)) else { return };
     let dpi = with_ui(|ui| ui.dpi).unwrap_or(96);
-    let mut placed = None;
-    surface.paint(hwnd, dpi, |c| {
-        with_ui(|ui| {
-            let now = Instant::now();
-            let p = pane(ui, w);
-            ui.dt = p.last_paint.map(|t| now.duration_since(t).as_secs_f32()).unwrap_or(0.016).clamp(0.0, 0.05);
-            pane(ui, w).last_paint = Some(now);
-            ui.anim_flag = false;
-            match w {
-                Win::Main => view::paint_main(ui, c),
-                Win::Body => placed = Some(view::paint_body(ui, c)),
+    let mut render_ok = true;
+    let mut moved_edits = vec![];
+    match w {
+        Win::Main => {
+            render_ok = surface.render(hwnd, dpi, |c| {
+                with_ui(|ui| {
+                    let now = Instant::now();
+                    let p = pane(ui, Win::Main);
+                    ui.dt = p.last_paint.map(|t| now.duration_since(t).as_secs_f32()).unwrap_or(0.016).clamp(0.0, 0.05);
+                    pane(ui, Win::Main).last_paint = Some(now);
+                    ui.anim_flag = false;
+                    view::paint_main(ui, c);
+                    let animating = ui.anim_flag || ui.main_status_loading();
+                    pane(ui, Win::Main).animating = animating;
+                    if animating {
+                        unsafe { SetTimer(hwnd, T_ANIM, 15, None) };
+                    }
+                });
+            });
+            surface.blit(hwnd);
+        }
+        Win::Body => {
+            let dirty = with_ui(|ui| std::mem::replace(&mut ui.body_dirty, false)).unwrap_or(false);
+            let needs = dirty || surface.needs_render(hwnd);
+            if needs {
+                let mut placed = None;
+                render_ok = surface.render(hwnd, dpi, |c| {
+                    with_ui(|ui| {
+                        let now = Instant::now();
+                        let p = pane(ui, Win::Body);
+                        ui.dt = p.last_paint.map(|t| now.duration_since(t).as_secs_f32()).unwrap_or(0.016).clamp(0.0, 0.05);
+                        pane(ui, Win::Body).last_paint = Some(now);
+                        ui.anim_flag = false;
+                        placed = Some(view::paint_body(ui, c));
+                        let animating = ui.anim_flag || ui.trying || ui.main_status_loading();
+                        pane(ui, Win::Body).animating = animating;
+                        if animating {
+                            unsafe { SetTimer(hwnd, T_ANIM, 15, None) };
+                        }
+                    });
+                });
+                if let Some(placed) = placed {
+                    let (changed, to_redraw) = place_edits(placed);
+                    moved_edits = to_redraw;
+                    if changed {
+                        // SWP_NOREDRAW não invalida as faixas descobertas: força o BeginPaint a copiá-las agora.
+                        unsafe { InvalidateRect(hwnd, std::ptr::null(), 0) };
+                    }
+                }
             }
-            let animating = ui.anim_flag || (w == Win::Body && ui.trying) || ui.main_status_loading();
-            pane(ui, w).animating = animating;
-            if animating {
-                unsafe { SetTimer(hwnd, T_ANIM, 15, None) };
-            }
-        });
-    });
+            surface.blit(hwnd);
+        }
+    }
     with_ui(|ui| pane(ui, w).surface = surface);
-    if let Some(placed) = placed {
-        place_edits(placed);
+    for edit in moved_edits {
+        unsafe { RedrawWindow(edit, std::ptr::null(), std::ptr::null_mut(), RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW) };
+    }
+    if !render_ok {
+        match w {
+            Win::Main => unsafe { InvalidateRect(hwnd, std::ptr::null(), 0); },
+            Win::Body => invalidate_body(),
+        }
     }
 }
 
@@ -1183,11 +1253,17 @@ impl Ui {
 }
 
 /// Mostra, move ou esconde os campos de texto conforme a página desenhada.
-fn place_edits(placed: Vec<(usize, Rect)>) {
+/// Devolve se algum campo mudou de lugar/visibilidade e os EDITs visíveis que precisam repintar.
+fn place_edits(placed: Vec<(usize, Rect)>) -> (bool, Vec<HWND>) {
     let Some((edits, prev, focus, body, scale)) = with_ui(|ui| {
         ui.placed = placed.clone();
         (ui.edits, ui.edit_rects, ui.focus_edit, ui.body, ui.dpi as f32 / 96.0)
-    }) else { return };
+    }) else { return (false, vec![]) };
+    let body_h = unsafe {
+        let mut rc = std::mem::zeroed();
+        GetClientRect(body, &mut rc);
+        rc.bottom - rc.top
+    };
     let mut next: [Option<RECT>; field::COUNT] = [None; field::COUNT];
     for (i, r) in &placed {
         let rc = RECT {
@@ -1198,23 +1274,51 @@ fn place_edits(placed: Vec<(usize, Rect)>) {
         };
         next[*i] = Some(rc);
     }
+    let mut ops: Vec<(usize, Option<RECT>, bool)> = vec![];
     for i in 0..field::COUNT {
-        unsafe {
-            match (prev[i], next[i]) {
-                (p, Some(n)) if p.map(|p| (p.left, p.top, p.right, p.bottom)) != Some((n.left, n.top, n.right, n.bottom)) => {
-                    SetWindowPos(edits[i], std::ptr::null_mut(), n.left, n.top, n.right - n.left, n.bottom - n.top, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-                }
-                (Some(_), None) => {
-                    if focus == Some(i) {
-                        SetFocus(body);
-                    }
-                    ShowWindow(edits[i], SW_HIDE);
-                }
-                _ => {}
+        match (prev[i], next[i]) {
+            (p, Some(n)) if p.map(|p| (p.left, p.top, p.right, p.bottom)) != Some((n.left, n.top, n.right, n.bottom)) => {
+                ops.push((i, Some(n), p.is_none()));
             }
+            (Some(_), None) => ops.push((i, None, false)),
+            _ => {}
         }
     }
+    if ops.is_empty() {
+        return (false, vec![]);
+    }
     with_ui(|ui| ui.edit_rects = next);
+    if ops.iter().any(|(i, nr, _)| nr.is_none() && focus == Some(*i)) {
+        unsafe { SetFocus(body) };
+    }
+    let mut to_redraw = vec![];
+    unsafe {
+        let mut hdwp = BeginDeferWindowPos(ops.len() as i32);
+        for &(i, nr, was_hidden) in &ops {
+            let (x, y, w, h, flags) = match nr {
+                Some(n) => {
+                    if n.bottom > 0 && n.top < body_h {
+                        to_redraw.push(edits[i]);
+                    }
+                    let mut flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW;
+                    if was_hidden {
+                        flags |= SWP_SHOWWINDOW;
+                    }
+                    (n.left, n.top, n.right - n.left, n.bottom - n.top, flags)
+                }
+                None => (0, 0, 0, 0, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_HIDEWINDOW | SWP_NOREDRAW),
+            };
+            if !hdwp.is_null() {
+                hdwp = DeferWindowPos(hdwp, edits[i], std::ptr::null_mut(), x, y, w, h, flags);
+            } else {
+                SetWindowPos(edits[i], std::ptr::null_mut(), x, y, w, h, flags);
+            }
+        }
+        if !hdwp.is_null() {
+            EndDeferWindowPos(hdwp);
+        }
+    }
+    (true, to_redraw)
 }
 
 // ---------- procedimentos de janela ----------
@@ -1360,6 +1464,10 @@ unsafe extern "system" fn body_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             0
         }
         WM_ERASEBKGND => 1,
+        WM_SIZE => {
+            invalidate_body();
+            0
+        }
         WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP => {
             mouse(hwnd, Win::Body, msg, l);
             0
@@ -1370,6 +1478,7 @@ unsafe extern "system" fn body_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                 if !ui.dragging {
                     ui.body_pane.hover = Id::None;
                 }
+                ui.body_dirty = true;
             });
             InvalidateRect(hwnd, std::ptr::null(), 0);
             0
@@ -1381,7 +1490,7 @@ unsafe extern "system" fn body_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
         WM_SETCURSOR if (l & 0xFFFF) as u32 == HTCLIENT && w as HWND == hwnd => set_cursor(Win::Body) as LRESULT,
         WM_TIMER if w == T_ANIM => {
             KillTimer(hwnd, T_ANIM);
-            InvalidateRect(hwnd, std::ptr::null(), 0);
+            invalidate_body();
             0
         }
         WM_KILLFOCUS => {
@@ -1389,7 +1498,7 @@ unsafe extern "system" fn body_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             let was = with_ui(|ui| std::mem::replace(&mut ui.recording, false)).unwrap_or(false);
             if was {
                 crate::pause_hotkey(false);
-                InvalidateRect(hwnd, std::ptr::null(), 0);
+                invalidate_body();
             }
             0
         }
@@ -1420,7 +1529,7 @@ unsafe extern "system" fn body_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                     }
                     EN_SETFOCUS => {
                         with_ui(|ui| ui.focus_edit = Some(idx));
-                        InvalidateRect(hwnd, std::ptr::null(), 0);
+                        invalidate_body();
                     }
                     EN_KILLFOCUS => {
                         with_ui(|ui| {
@@ -1428,7 +1537,7 @@ unsafe extern "system" fn body_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                                 ui.focus_edit = None;
                             }
                         });
-                        InvalidateRect(hwnd, std::ptr::null(), 0);
+                        invalidate_body();
                     }
                     _ => {}
                 }
@@ -1443,5 +1552,100 @@ unsafe extern "system" fn body_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             (if readonly { out_brush } else { brush }) as LRESULT
         }
         _ => DefWindowProcW(hwnd, msg, w, l),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn srgb_to_lin(c: f32) -> f32 {
+        if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    }
+
+    fn over(fg: Color, bg: Color) -> Color {
+        let a = fg.3.clamp(0.0, 1.0);
+        Color(
+            bg.0 * (1.0 - a) + fg.0 * a,
+            bg.1 * (1.0 - a) + fg.1 * a,
+            bg.2 * (1.0 - a) + fg.2 * a,
+            1.0,
+        )
+    }
+
+    fn lum(c: Color) -> f32 {
+        0.2126 * srgb_to_lin(c.0) + 0.7152 * srgb_to_lin(c.1) + 0.0722 * srgb_to_lin(c.2)
+    }
+
+    fn contrast(fg: Color, bg: Color) -> f32 {
+        let l1 = lum(over(fg, bg));
+        let l2 = lum(bg);
+        (l1.max(l2) + 0.05) / (l1.min(l2) + 0.05)
+    }
+
+    fn from_colorref(cr: u32) -> Color {
+        Color::rgba((cr & 0xff) as u8, ((cr >> 8) & 0xff) as u8, ((cr >> 16) & 0xff) as u8, 1.0)
+    }
+
+    fn assert_theme_aaa(name: &str, th: Theme, dark: bool) {
+        let white = Color::hex(0xffffff);
+        let fill = over(th.fill, th.bg);
+        let fill_down = over(th.fill.alpha(1.6), th.bg);
+        let fill2 = over(th.fill2, th.bg);
+        let fill3 = over(th.fill3, th.bg);
+        let fill2_on_fill3 = over(th.fill2, fill3);
+        let sel_model = over(th.primary_bg.alpha(0.6), th.bg);
+        let seg_thumb = if dark { Color::hex(0x3a3a3a) } else { th.bg };
+
+        let edit_text = from_colorref(th.text.colorref(th.bg));
+        let edit_bg = from_colorref(th.bg.colorref(th.bg));
+        let edit_out_bg = from_colorref(th.fill3.colorref(th.bg));
+
+        let pairs = [
+            ("text on bg", th.text, th.bg),
+            ("text on layout", th.text, th.layout),
+            ("text on fill", th.text, fill),
+            ("text on fill*1.6", th.text, fill_down),
+            ("text on fill2", th.text, fill2),
+            ("text on fill3", th.text, fill3),
+            ("text on seg_thumb", th.text, seg_thumb),
+            ("text on sel_model", th.text, sel_model),
+            ("text2 on bg", th.text2, th.bg),
+            ("text2 on layout", th.text2, th.layout),
+            ("text2 on fill2", th.text2, fill2),
+            ("text3 on bg", th.text3, th.bg),
+            ("text3 on layout", th.text3, th.layout),
+            ("text3 on fill2", th.text3, fill2),
+            ("text3 on fill3", th.text3, fill3),
+            ("text3 on sel_model", th.text3, sel_model),
+            ("text_dis on bg", th.text_dis, th.bg),
+            ("text_dis on fill2", th.text_dis, fill2),
+            ("text_dis on fill2/fill3", th.text_dis, fill2_on_fill3),
+            ("WHITE on primary", white, th.primary),
+            ("WHITE on primary_hover", white, th.primary_hover),
+            ("WHITE on primary_active", white, th.primary_active),
+            ("primary_text on bg", th.primary_text, th.bg),
+            ("primary_text on fill2", th.primary_text, fill2),
+            ("primary_text on primary_bg", th.primary_text, th.primary_bg),
+            ("primary_text_hover on bg", th.primary_text_hover, th.bg),
+            ("primary_text_active on bg", th.primary_text_active, th.bg),
+            ("success on bg", th.success, th.bg),
+            ("warning on bg", th.warning, th.bg),
+            ("error on bg", th.error, th.bg),
+            ("error on error_bg", th.error, th.error_bg),
+            ("EDIT text on bg", edit_text, edit_bg),
+            ("EDIT text on out_bg", edit_text, edit_out_bg),
+        ];
+
+        for (label, fg, bg) in pairs {
+            let ratio = contrast(fg, bg);
+            assert!(ratio >= 7.0, "{name} {label} contrast {ratio:.2}:1 < 7.0:1 (AAA)");
+        }
+    }
+
+    #[test]
+    fn themes_meet_wcag_aaa() {
+        assert_theme_aaa("light", Theme::light(), false);
+        assert_theme_aaa("dark", Theme::dark(), true);
     }
 }

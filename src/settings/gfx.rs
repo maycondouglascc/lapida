@@ -275,27 +275,62 @@ impl Surface {
         }
     }
 
-    /// Pinta a janela inteira. `draw` recebe um Canvas em DIPs (1 = 1/96 pol.).
-    pub fn paint(&mut self, hwnd: HWND, dpi: u32, draw: impl FnOnce(&Canvas)) {
+    /// Verdadeiro quando o buffer ainda não existe ou o tamanho da janela mudou.
+    pub fn needs_render(&self, hwnd: HWND) -> bool {
         unsafe {
-            let mut ps: gdi::PAINTSTRUCT = std::mem::zeroed();
-            let hdc = gdi::BeginPaint(hwnd, &mut ps);
+            let mut rc = std::mem::zeroed();
+            GetClientRect(hwnd, &mut rc);
+            self.memdc.is_null() || self.size != (rc.right - rc.left, rc.bottom - rc.top)
+        }
+    }
+
+    /// Renderiza a janela inteira no bitmap fora da tela. `draw` recebe um Canvas em DIPs (1 = 1/96 pol.).
+    pub fn render(&mut self, hwnd: HWND, dpi: u32, draw: impl FnOnce(&Canvas)) -> bool {
+        unsafe {
             let mut rc = std::mem::zeroed();
             GetClientRect(hwnd, &mut rc);
             let (w, h) = (rc.right - rc.left, rc.bottom - rc.top);
-            if w > 0 && h > 0 && self.ensure(hdc, w, h) {
-                let t = self.target.as_ref().unwrap();
-                let bind = RECT { left: 0, top: 0, right: w, bottom: h };
-                if t.BindDC(HDC(self.memdc as _), &bind).is_ok() {
-                    t.SetDpi(dpi as f32, dpi as f32);
-                    t.BeginDraw();
-                    let canvas = Canvas { t, brush: self.brush.as_ref().unwrap() };
-                    draw(&canvas);
-                    if t.EndDraw(None, None).is_err() {
-                        self.target = None; // D2DERR_RECREATE_TARGET: recria no próximo quadro
-                        self.brush = None;
-                    }
-                    gdi::BitBlt(hdc, 0, 0, w, h, self.memdc, 0, 0, gdi::SRCCOPY);
+            if w <= 0 || h <= 0 {
+                return true;
+            }
+            let hdc = gdi::GetDC(hwnd);
+            let ok = !hdc.is_null() && self.ensure(hdc, w, h);
+            if !hdc.is_null() {
+                gdi::ReleaseDC(hwnd, hdc);
+            }
+            if !ok {
+                return false;
+            }
+            let t = self.target.as_ref().unwrap();
+            let bind = RECT { left: 0, top: 0, right: w, bottom: h };
+            if t.BindDC(HDC(self.memdc as _), &bind).is_err() {
+                return false;
+            }
+            t.SetDpi(dpi as f32, dpi as f32);
+            t.BeginDraw();
+            let canvas = Canvas { t, brush: self.brush.as_ref().unwrap() };
+            draw(&canvas);
+            if t.EndDraw(None, None).is_err() {
+                self.target = None; // D2DERR_RECREATE_TARGET: recria no próximo quadro
+                self.brush = None;
+                return false;
+            }
+            true
+        }
+    }
+
+    /// Copia a região inválida atual do bitmap fora da tela para a janela (WM_PAINT).
+    pub fn blit(&self, hwnd: HWND) {
+        unsafe {
+            let mut ps: gdi::PAINTSTRUCT = std::mem::zeroed();
+            let hdc = gdi::BeginPaint(hwnd, &mut ps);
+            if !self.memdc.is_null() {
+                let x = ps.rcPaint.left;
+                let y = ps.rcPaint.top;
+                let w = ps.rcPaint.right - x;
+                let h = ps.rcPaint.bottom - y;
+                if w > 0 && h > 0 {
+                    gdi::BitBlt(hdc, x, y, w, h, self.memdc, x, y, gdi::SRCCOPY);
                 }
             }
             gdi::EndPaint(hwnd, &ps);

@@ -1,0 +1,7 @@
+﻿# Esta máquina não tem o Windows SDK: usamos o link.exe do MSVC e bibliotecas de
+# importação geradas em .sdkshim/. Com o SDK instalado, este arquivo pode ser apagado.
+[target.x86_64-pc-windows-msvc]
+linker = "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/link.exe"
+
+[env]
+LIB = "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC/14.44.35207/lib/x64;C:/coding/lapida/.sdkshim"

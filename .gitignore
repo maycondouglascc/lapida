@@ -1,0 +1,19 @@
+# Build
+/target/
+/lapida.exe
+
+# Motor e modelos (baixados à parte, vários GB)
+/runtime/
+
+# Gerados em uso
+*.log
+/selftest.md
+/bench/out-*.md
+/prompts.json
+
+# Tela de configuração
+/ui/node_modules/
+/ui/dist/
+
+# Só os .lib são usados pelo linker
+/.sdkshim/*.exp

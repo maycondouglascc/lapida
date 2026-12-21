@@ -1,0 +1,15 @@
+então tipo eu queria falar que a reunião de amanhã né ela vai ser meio que adiada pra quinta porque o pessoal lá do cliente não vai conseguir participar então é isso
+---
+oi pessoal é só pra avisar que eu subi aquela correção do bug do login lá no ambiente de homologação e assim se vocês puderem testar hoje ainda seria ótimo porque a gente precisa liberar isso pra produção até sexta e tipo se der algum problema me avisa no chat
+---
+olha eu tava pensando aqui sobre a proposta e eu acho que a gente tem três pontos pra ajustar né primeiro o prazo que tá muito apertado segundo o valor que eu acho que tá abaixo do que a gente costuma cobrar e terceiro é que o escopo não deixa claro se a manutenção tá incluída ou não então antes de mandar pro cliente eu queria que a gente alinhasse isso
+---
+e aí beleza cara tudo certo então assim eu vi sua mensagem ontem mas não consegui responder porque eu tava numa correria danada mas enfim sobre o almoço de sexta eu topo sim só me fala o horário e o lugar
+---
+bom dia Carlos tudo bem é eu queria saber se você conseguiu dar uma olhada naquele relatório que eu te mandei semana passada porque o diretor tá cobrando e eu preciso de um retorno seu até amanhã no máximo se não for possível me avisa que eu vejo outra alternativa
+---
+so basically what I wanted to say is that the deployment is uh kind of blocked right now because we're waiting on the security team to approve the new firewall rules and you know until they do that we can't really move forward so maybe we should push the release to next week
+---
+hey just wanted to check in and see if you had a chance to look at the design mockups I sent over yesterday no rush but it would be great to get your feedback before Thursday's meeting
+---
+cara então a ideia é a seguinte a gente precisa mudar o fluxo de onboarding porque os usuários tão desistindo na terceira tela que é aquela que pede o CPF e o endereço tudo de uma vez então a proposta é quebrar em duas etapas pedir só o CPF primeiro e o endereço depois quando ele já tiver visto o valor do produto
